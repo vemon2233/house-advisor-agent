@@ -1,0 +1,13 @@
+{
+  "RR-MKT-01": {"max": 16, "good": 16, "fair": 10, "poor": 3, "anomaly": 6,
+                "quality_tiers": {"hi_min": 80, "mid_min": 55},
+                "price_bands": {"hi": [0.92, 1.10], "mid": [0.85, 1.05], "lo": [0.75, 0.95]},
+                "credit_major_cap": 10, "anomaly_floor": 0.70},
+  "RR-MKT-02": {"max": 6, "mid": 6, "edge": 3},
+  "RR-MKT-03": {"max": 8, "rich": 8, "some": 5, "sparse": 2},
+  "RR-QUAL-04": {"max": 8, "good": 8, "fair": 4, "poor": 1},
+  "RR-QUAL-09": {"max": 10, "full": 10, "most": 7, "basic": 4, "none": 1},
+  "RR-CRE-01": {"max": 16, "registered": 16, "unregistered": 0},
+  "RR-CRE-02": {"max": 12, "clean": 12, "anomaly": 4, "partition": 0},
+  "rubric_note": "租房版量规（T-R3，2026-12-07）：环境环六项复用 config/rubric.json 的 R-ENV-*（SSOT 不双写）。RR-MKT-01 租金性价比 = 自报月租 vs 同小区同户型月租带中位 × 品质得分率定档（真交叉，对称 R-MKT-04）；比值 < anomaly_floor(0.70) 为异常低价（钓鱼盘信号）：给 anomaly 分并强制警示，不因低价给满分；租方信用重大未计价时封顶 credit_major_cap。RR-QUAL-04 装修在租房版提一线（max 8，购房版 4）。RR-CRE-01 机构名录核查：在册满分/不在册 0 分（重大）；个人直租 n/a 退出（走房东核查清单）。RR-CRE-02 挂牌风险标注：partition 违规隔断 0 分（重大）/rent_anomaly 低价异常 4 分。"
+}

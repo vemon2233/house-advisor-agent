@@ -1,0 +1,7 @@
+# 运行时直接依赖（钉版，2026-12-06 T-P1 导出——构建复现用，不进分发包）。
+# 环境实测版本（Python 3.12.6 / 系统 C:\Python312）；传递依赖随 pip 解析。
+# 注意：.env 解析是 api/llm.load_env 手写的零依赖实现，LLM 调用走 httpx 直连
+# OpenAI 兼容端点——openai / python-dotenv 均非本项目依赖（勿加）。
+fastapi==0.136.0
+uvicorn==0.44.0
+httpx==0.28.1

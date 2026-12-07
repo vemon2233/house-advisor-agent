@@ -1,0 +1,25 @@
+{
+  "ring_order": ["market", "quality", "env", "credit"],
+  "ring_names": {"market": "行情", "quality": "品质", "env": "配套环境", "credit": "信用"},
+  "profiles": {
+    "default":     {"market": 25, "quality": 30, "env": 25, "credit": 20},
+    "transition":  {"market": 32, "quality": 20, "env": 28, "credit": 20},
+    "transition_note": "过渡租（攒钱买房中）：性价比与通勤重，装修家电轻",
+    "quality":     {"market": 20, "quality": 38, "env": 25, "credit": 17},
+    "quality_note": "品质长租（安家多年）：装修家电与物业重",
+    "commuter":    {"market": 25, "quality": 22, "env": 33, "credit": 20},
+    "commuter_note": "通勤优先：通勤无政务指标，权重落配套环境环为近似（寻房主题问询体现通勤）",
+    "family":      {"market": 22, "quality": 26, "env": 33, "credit": 19},
+    "family_note": "家庭租（带娃）：幼儿园医疗与面积重"
+  },
+  "coverage_gray_threshold": 0.5,
+  "weight_norm": 25,
+  "major_factor": 0.8,
+  "rubric_note": "租房版画像权重（T-R3，2026-12-07 /grill Q4 定案）：四画像对称购房版机制。通勤在体检层无政务指标（仅寻房主题问询可体现），commuter 权重落在配套环境环为近似。量规 SSOT 在 config/rubric_rent.json（环境环复用 rubric.json）。",
+  "bands": [
+    {"min": 85, "label": "良好"},
+    {"min": 70, "label": "需重点核实"},
+    {"min": 55, "label": "风险较多"},
+    {"min": 0, "label": "高风险"}
+  ]
+}

@@ -1,0 +1,180 @@
+/* 设计 tokens（手写移植自 02_sketch 定稿 ：root——视觉契约，V2-T03）。
+   全站无 emoji（图标一律内联 SVG）；无红黄绿灯（指标出带符号分值，红绿只作正负强调色）。 */
+:root {
+  --ink: #1B2430; --sub: #5B6472; --faint: #8A93A3;
+  --paper: #F4F6F8; --card: #FFFFFF; --line: #E4E8EE;
+  --blue: #2E5AAC; --blue-soft: #EAF0FA;
+  --teal: #0E8A6D; --teal-soft: #E4F3EF;
+  --red: #E5484D; --red-soft: #FDECEC;
+  --amber: #F5A524; --amber-soft: #FDF3E0;
+  --green: #30A46C; --green-soft: #E6F4EC;
+  --gray: #98A2B3; --gray-soft: #F0F2F5;
+  --radius: 14px; --radius-s: 9px;
+  --shadow: 0 1px 3px rgba(27, 36, 48, .06), 0 8px 24px rgba(27, 36, 48, .05);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+/* 手机 App 范式（2026-12-07 用户裁定）：全站隐藏滚动条，手势直接滑动 */
+* { scrollbar-width: none; }              /* Firefox */
+*::-webkit-scrollbar { display: none; }   /* Chromium / Android WebView */
+html, body, #app { height: 100%; }
+body {
+  font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--ink); background: var(--paper);
+}
+
+/* ---- 布局骨架：内容区 + 底部五 tab 常驻（375 基准移动优先） ---- */
+.shell { display: flex; flex-direction: column; height: 100%; max-width: 560px; margin: 0 auto; }
+.page { flex: 1; overflow-y: auto; padding: 14px 14px 20px; }
+.tabbar {
+  display: flex; background: var(--card); border-top: 1px solid var(--line);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+}
+.tabbar a {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  color: var(--faint); text-decoration: none; font-size: 11px; padding: 3px 0;
+}
+.tabbar a.router-link-active { color: var(--blue); font-weight: 600; }
+
+/* ---- 全站顶部栏（T-F1）：icon + 应用名 + 买/租开关（四主页面常驻） ---- */
+.topbar {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--card); border-bottom: 1px solid var(--line);
+  padding: 9px 14px; padding-top: calc(9px + env(safe-area-inset-top));
+}
+.topbar .brand { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 700; }
+.deal-seg {
+  margin-left: auto; display: flex; border: 1px solid var(--line);
+  border-radius: 999px; overflow: hidden; flex: none;
+}
+.deal-seg button {
+  padding: 5px 16px; border: none; background: transparent;
+  font-size: 13px; color: var(--sub); cursor: pointer;
+}
+.deal-seg button.on { background: var(--blue); color: #fff; font-weight: 600; }
+
+/* ---- 通用元素 ---- */
+.card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: none; border-radius: var(--radius-s); padding: 10px 16px;
+  font-size: 15px; font-weight: 600; cursor: pointer; color: #fff; background: var(--blue);
+}
+.btn.teal { background: var(--teal); }
+.btn.stop { background: var(--red); }   /* 停止钮（T-F4）：思考中替换发送钮 */
+.btn.ghost { background: var(--card); color: var(--sub); border: 1px solid var(--line); font-weight: 500; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; border-radius: 999px;
+  padding: 2px 9px; font-size: 11px; font-weight: 600;
+}
+.chip.a { background: var(--blue-soft); color: var(--blue); }
+.chip.b { background: var(--amber-soft); color: var(--amber); }
+.chip.gap { background: var(--gray-soft); color: var(--faint); }
+.chip.cal { background: var(--teal-soft); color: var(--teal); }
+.chip.user { background: var(--teal-soft); color: var(--teal); }
+.chip.ok { background: var(--green-soft); color: var(--green); }   /* 通过态（Agent 合规卡） */
+.h1 { font-size: 20px; font-weight: 700; }
+.h2 { font-size: 16px; font-weight: 700; }
+.muted { color: var(--sub); font-size: 13px; }
+.faint { color: var(--faint); font-size: 12px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.spread { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stack > * + * { margin-top: 10px; }
+.divider { height: 1px; background: var(--line); margin: 10px 0; }
+.opt .box { width: 18px; height: 18px; border: 1.5px solid var(--line); border-radius: 4px;
+  display: flex; align-items: center; justify-content: center; flex: none; }
+.opt .box.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+/* ---- 对话流（agent 气泡统一宽度；T-F3 轮次三段式） ---- */
+.stream { display: flex; flex-direction: column; gap: 10px; }
+.msg-user { align-self: flex-end; max-width: 86%; background: var(--blue); color: #fff;
+  border-radius: var(--radius) var(--radius) 4px var(--radius); padding: 9px 12px; font-size: 14px; }
+.msg-agent { align-self: flex-start; width: 100%; background: var(--card);
+  border-radius: 4px var(--radius) var(--radius) var(--radius); padding: 11px 13px;
+  box-shadow: var(--shadow); font-size: 14px; white-space: pre-wrap; }
+.turn { display: flex; flex-direction: column; gap: 10px; }
+/* 会话页布局（T-F3 定案③）：flex 列 + 内滚 + 输入区钉底紧贴 tab 栏（padding-bottom 清零；
+   T-F5 视觉实测抓回丢失的列布局——composer 需 flex:1 的滚动区把它压到页底） */
+.chat-page { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0 !important; }
+.think { align-self: stretch; border: 1px solid var(--line); border-radius: var(--radius-s);
+  background: var(--card); overflow: hidden; }
+.think-head { display: flex; align-items: center; gap: 7px; width: 100%; border: none;
+  background: transparent; padding: 8px 11px; font-size: 12.5px; color: var(--faint);
+  cursor: pointer; text-align: left; }
+.think-head .chev { transition: transform .15s; }
+.think.open .think-head .chev { transform: rotate(180deg); }
+.think-body { border-top: 1px dashed var(--line); padding: 8px 11px;
+  display: flex; flex-direction: column; gap: 5px; }
+.think-row { color: var(--sub); font-size: 12.5px; line-height: 1.55; }
+.spin { animation: rot 0.9s linear infinite; }
+@keyframes rot { to { transform: rotate(360deg); } }
+.cursor { display: inline-block; width: 7px; height: 15px; background: var(--blue);
+  vertical-align: -2px; animation: blink 0.9s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ---- 紧凑卡（寻房候选 / 设置页来源清单共用 .ev 结构；对话流不再出证据卡，2026-12-05） ---- */
+.ev { border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--card); overflow: hidden; }
+.ev-head { display: flex; align-items: center; gap: 7px; padding: 8px 11px; }
+
+/* ---- 选项（点选即确认） ---- */
+.opts { display: flex; flex-direction: column; gap: 7px; }
+.opt {
+  display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
+  border: 1.5px solid var(--line); border-radius: var(--radius-s); background: var(--card);
+  padding: 10px 12px; cursor: pointer; font-size: 14px; color: var(--ink);
+}
+.opt .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+.opt.selected { border-color: var(--blue); background: var(--blue-soft); }
+.opt.selected .dot { border-color: var(--blue); background: var(--blue); box-shadow: inset 0 0 0 3px #fff; }
+
+/* ---- 四环进度（带符号分值；无灯） ---- */
+.ringbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ringbar .cell { background: var(--gray-soft); border-radius: var(--radius-s); padding: 7px 4px; text-align: center; }
+.ringbar .cell .n { font-size: 12px; font-weight: 700; }
+.ringbar .cell .r { font-size: 11px; color: var(--sub); }
+.ringbar .cell .c { font-size: 10px; color: var(--sub); margin-top: 1px; }
+
+/* ---- 报告页 ---- */
+.score-hero { text-align: center; padding: 18px 0 8px; }
+.score-hero .n { font-size: 52px; font-weight: 800; line-height: 1; }
+.score-hero .sub { margin-top: 6px; }
+.major { border-left: 3px solid var(--red); background: var(--red-soft);
+  border-radius: 0 var(--radius-s) var(--radius-s) 0; padding: 9px 11px; font-size: 13px; }
+/* T-G3 报告空态（居中引导）与分值明细折叠头 */
+.report-empty { display: flex; flex-direction: column; align-items: center; gap: 10px;
+  text-align: center; padding: 64px 24px 32px; }
+.ring-fold { display: flex; align-items: center; gap: 7px; width: 100%; border: none;
+  background: none; padding: 8px 4px; cursor: pointer; font-size: 13px;
+  border-bottom: 1px dashed var(--line); }
+.ring-fold .chev { transition: transform .15s; color: var(--sub); width: 14px; height: 14px; }
+.ring-fold .chev.open { transform: rotate(180deg); }
+.kv { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.kv:last-child { border-bottom: none; }
+.pos { color: var(--green); font-weight: 700; }
+.neg { color: var(--red); font-weight: 700; }
+
+/* ---- 输入区（T-F3：紧贴底部 tab 栏——tabbar 自带 safe-area，此处不再叠加） ---- */
+.composer { display: flex; gap: 8px; padding: 9px 12px;
+  background: var(--card); border-top: 1px solid var(--line); }
+.chat-page .composer { margin: 0 -14px; }   /* 用户裁定（2026-12-07）：输入条两侧贴屏边
+                                               （逃出 .page 左右 14px padding，全宽通到 tab 栏） */
+.composer input {
+  flex: 1; border: 1px solid var(--line); border-radius: var(--radius-s);
+  padding: 9px 12px; font-size: 15px; outline: none; background: var(--paper);
+  min-width: 0;   /* 真机反馈修复（2026-12-07）：WebView 里 input 的 min-width:auto 垫在
+                     min-content 上不收缩，把发送钮挤出屏外 41px——显式归零让 flex 收回 */
+}
+.composer .btn { flex: none; }
+.composer input:focus { border-color: var(--blue); }
+
+.banner { border-radius: var(--radius-s); padding: 9px 12px; font-size: 13px; margin-bottom: 10px; }
+.banner.err { background: var(--red-soft); color: var(--red); }
+.banner.warn { background: var(--amber-soft); color: var(--amber); }
+.banner.ok { background: var(--green-soft); color: var(--green); }
+
+/* ---- Agent 合规卡（2026-12-07）：九项主题三行三列 ---- */
+.comp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.comp-cell { display: flex; flex-direction: column; align-items: center; gap: 3px;
+  background: var(--gray-soft); border-radius: var(--radius-s); padding: 7px 4px;
+  font-size: 11.5px; text-align: center; }

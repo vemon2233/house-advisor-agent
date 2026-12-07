@@ -1,0 +1,11 @@
+{
+  "coarse": [
+    {"key": "A", "label": "≤150万", "min": 0, "max": 150, "note": "远郊/老破小"},
+    {"key": "B", "label": "150–250万", "min": 150, "max": 250, "note": "刚需入门"},
+    {"key": "C", "label": "250–400万", "min": 250, "max": 400, "note": "首套刚需主力"},
+    {"key": "D", "label": "400–600万", "min": 400, "max": 600, "note": "刚改"},
+    {"key": "E", "label": "≥600万", "min": 600, "max": null, "note": "改善/高端"}
+  ],
+  "fine_step_wan": 50,
+  "monthly_display": {"down_payment_ratio": 0.3, "loan_rate": 0.031}
+}

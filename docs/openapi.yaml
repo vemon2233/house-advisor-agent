@@ -1,0 +1,293 @@
+openapi: 3.0.3
+info:
+  title: 好居智检Agent API
+  version: 0.3.0
+  description: |
+    V2 契约（AI Agent 范式，ADR-0001/0002）。仅 Agent 模式：用户输入全部交给 LLM，
+    自主 Plan → Act（9 工具调用）→ Observe → Re-plan。
+
+    核心约定：
+    - **轨迹（Trajectory）**：会话内 Agent 输出为时序步骤（判别字段 `type`）；
+      同步接口返回片段（`new_steps`），SSE 流式接口逐步即时推送（event 名 = 轨迹 type，
+      轮末 `turn.end` 收口）；GET trajectory 全量回放（断线重连/审计复盘，与 obs 日志同构）；
+    - **事件词汇表（7 型）**：`agent.thought` / `agent.tool_call` / `agent.observation`
+      （轨迹三型）+ `option.request` / `supplement.received` / `ring.progress` / `report.ready`
+      （工具触发的结构化事件）；辅助型 `funnel.reject`（漏斗拒绝留痕）/ `guard`（护栏收轮）/
+      `finish`（收口）/ `agent.final`（纯文本回复结束本轮）；
+    - **点选即确认**：多候选消歧经 ask_human 携带候选为选项（选项 id = 候选 key），
+      用户点选即在服务端确认实体，不要求复述、不默认取第一个；
+    - **分值纪律（ADR-0003）**：报告分值只能出自 compute_checkup 工具的确定性计算；
+    - **未配置态（ADR-0002）**：无 LLM Key → 503 配置引导，无规则降级。
+servers:
+  - url: http://127.0.0.1:8000
+    description: 本地服务（.env 配置 DeepSeek 等 OpenAI 兼容 LLM）
+
+paths:
+  /api/agent/sessions:
+    post:
+      summary: 建立 Agent 会话并执行首轮（同步形态：返回本轮完整轨迹片段）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgentCreate' }
+      responses:
+        '200':
+          description: 首轮结果（running_ask 挂起 / finished 收口 / idle 自然结束）
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgentTurnResponse' }
+        '503':
+          description: 未配置态（无 LLM Key，ADR-0002：配置引导错误，不降级）
+  /api/agent/sessions/stream:
+    post:
+      summary: 建立 Agent 会话并流式执行首轮（SSE：步骤产生即推送 + turn.end）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgentCreate' }
+      responses:
+        '200':
+          description: text/event-stream；event 名 = 轨迹 type；轮末 event turn.end（state/ask）
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '503': { description: LLM 不可用（配置引导错误） }
+  /api/agent/sessions/{sid}/messages:
+    post:
+      summary: Agent 会话上行·同步（答复挂起提问：点选/自由输入/结构化补充）
+      parameters: [{ $ref: '#/components/parameters/Sid' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageIn' }
+      responses:
+        '200':
+          description: 本轮新轨迹片段
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgentTurnResponse' }
+        '503': { description: LLM 不可用（配置引导错误） }
+  /api/agent/sessions/{sid}/stream:
+    post:
+      summary: Agent 会话上行·SSE 流式（答复挂起提问或继续对话，步骤即时推送）
+      parameters: [{ $ref: '#/components/parameters/Sid' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageIn' }
+      responses:
+        '200':
+          description: text/event-stream（同建会话流；会话已 finish 时仅 turn.end）
+          content:
+            text/event-stream:
+              schema: { type: string }
+  /api/agent/sessions/{sid}/cancel:
+    post:
+      summary: 中断当前轮（停止按钮）——置取消标记，运行时在步骤间隙生效（在飞 LLM
+        调用返回后）；消息历史回滚到本轮前，已流出轨迹保留并附 turn.cancelled 标记。
+        幂等：陈旧取消（轮已结束）被世代隔离，不误杀下一轮。
+      parameters: [{ $ref: '#/components/parameters/Sid' }]
+      responses:
+        '200':
+          description: 取消请求已受理
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+        '404': { description: 会话不存在 }
+  /api/agent/sessions/{sid}/candidates:
+    get:
+      summary: 寻房候选（search_candidates 工具落会话后可取）
+      parameters: [{ $ref: '#/components/parameters/Sid' }]
+      responses:
+        '200':
+          description: 候选列表（体检分降序已排；低分沉底不隐藏）
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  candidates: { type: array, items: { type: object } }
+  /api/agent/sessions/{sid}/trajectory:
+    get:
+      summary: 全量轨迹（断线重放/审计复盘；与 obs 日志同构，按 sid 可复盘）
+      parameters: [{ $ref: '#/components/parameters/Sid' }]
+      responses:
+        '200':
+          description: 轨迹对象（thought/tool_call/observation + 结构化事件 + funnel.reject/guard/finish）
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrajectoryResponse' }
+  /api/agent/sessions/{sid}/report:
+    get:
+      summary: 取 Agent 会话生成的体检报告（v4 计算链全量，分值出自 compute_checkup）
+      parameters: [{ $ref: '#/components/parameters/Sid' }]
+      responses:
+        '200': { description: 报告对象, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+        '409': { description: 报告尚未生成（漏斗未走完） }
+  /api/agent/sessions/{sid}/report/export:
+    get:
+      summary: Agent 报告导出（打印友好 HTML，浏览器打印存 PDF）
+      parameters: [{ $ref: '#/components/parameters/Sid' }]
+      responses:
+        '200': { description: HTML 文档, content: { text/html: { schema: { type: string } } } }
+        '409': { description: 报告尚未生成 }
+  /api/config:
+    get:
+      summary: 配置读取（档位 tiers / 权重 weights 含 major_factor 与 bands / 量规 rubric / 包信息）
+      responses:
+        '200': { description: 配置聚合对象（结构与 config/*.json 及 RUBRIC 一致）, content: { application/json: { schema: { type: object } } } }
+  /api/sources:
+    get:
+      summary: 数据来源清单（页脚/设置页：sourceCode/提供方/原表量/A-B/in_pack/pending）
+      responses:
+        '200': { description: 表元数据列表, content: { application/json: { schema: { type: object } } } }
+  /api/logs:
+    get:
+      summary: 观测日志查询（所有 Agent 交互：会话/消息/事件/查表/护栏/LLM/HTTP）
+      parameters:
+        - name: date
+          in: query
+          schema: { type: string, example: "2026-12-05" }
+          description: 默认今天
+        - name: kind
+          in: query
+          schema: { type: string, enum: [http.request, session.create, msg.in, agent.event, report.ready, db.query, guard.trip, llm.call] }
+        - name: sid
+          in: query
+          schema: { type: string }
+          description: 按会话过滤
+        - name: level
+          in: query
+          schema: { type: string, enum: [info, warn] }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 200 }
+      responses:
+        '200': { description: 日志记录列表（时间正序，取最近 limit 条）, content: { application/json: { schema: { type: object } } } }
+  /api/health:
+    get:
+      summary: 健康检查（含包版本，用于 stale 检测）
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { type: object } } } }
+
+components:
+  parameters:
+    Sid:
+      name: sid
+      in: path
+      required: true
+      schema: { type: string }
+
+  schemas:
+    AgentCreate:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, description: 首条用户消息（体检目标 / 寻房目标 / 任意问题） }
+        profile: { type: string, default: first_need }
+
+    MessageIn:
+      type: object
+      description: 三选一：selection（点选即确认）/ text（自由文本，如楼层 6/18、跳过）/ supplement（结构化补充）
+      properties:
+        selection: { type: string, description: 选项 id（消歧候选 key / 其他选项 id） }
+        text: { type: string }
+        supplement:
+          type: object
+          properties:
+            floor: { type: string, example: 6/18 }
+            reno: { type: string, example: 精装:7 }
+
+    AgentAskOption:
+      type: object
+      required: [id, label]
+      properties:
+        id: { type: string, description: 消歧时为候选 key；点选即确认 }
+        label: { type: string }
+        sublabel: { type: string }
+
+    AgentAsk:
+      type: object
+      description: 挂起中的提问（服务端视图）；用户点选/输入回填后自动续跑
+      required: [ask_id, kind, prompt]
+      properties:
+        ask_id: { type: string }
+        kind: { type: string, enum: [disambiguation, floor, reno, hunt_pref, free] }
+        prompt: { type: string }
+        options: { type: array, items: { $ref: '#/components/schemas/AgentAskOption' } }
+        input_hint: { type: string, nullable: true }
+
+    AgentTurnResponse:
+      type: object
+      required: [session_id, state, new_steps, finished]
+      properties:
+        session_id: { type: string }
+        mode: { type: string, enum: [agent] }
+        state:
+          type: string
+          enum: [running_ask, finished, idle]
+          description: running_ask=挂起等用户答复 / finished=finish 收口 / idle=自然结束可继续
+        ask:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AgentAsk'
+        new_steps:
+          type: array
+          description: 本轮新增轨迹片段（判别字段 type）
+          items: { type: object }
+        finished: { type: boolean }
+        report_available: { type: boolean }
+
+    TrajectoryResponse:
+      type: object
+      required: [session_id, finished, trajectory]
+      properties:
+        session_id: { type: string }
+        finished: { type: boolean }
+        report_available: { type: boolean }
+        counters:
+          type: object
+          description: 步数/LLM 调用计数（成本护栏观测）
+        trajectory:
+          type: array
+          items: { type: object }
+
+    Report:
+      type: object
+      description: v4 计算链全量（总分可复算：score = round(raw_score × 0.8^major_count)）
+      required: [community, profile, score, band, rings]
+      properties:
+        community: { type: object }
+        profile: { type: string }
+        supplement: { type: object, description: 用户补充（floor/reno），与政务数据严格区分 }
+        narrative: { type: string, description: Agent 报告总结（LLM 职责区，不得新增数字/事实） }
+        score: { type: integer, nullable: true }
+        band: { type: string }
+        raw_score: { type: integer, nullable: true, description: 得分率百分制（乘重大系数前） }
+        major_factor: { type: number }
+        major_count: { type: integer }
+        total_score: { type: number, description: 得分率分子（Σ给分×画像系数） }
+        total_max: { type: number, description: 得分率分母（已核项满分×画像系数，缺失退出） }
+        rings:
+          type: array
+          description: 每环 entries 即判断明细（给分/满分/来源/重大/缺口）
+          items:
+            type: object
+            properties:
+              ring: { type: string }
+              name: { type: string }
+              score: { type: number, nullable: true }
+              max: { type: number, nullable: true }
+              rate: { type: integer, nullable: true }
+              coverage: { type: number }
+              insufficient: { type: boolean }
+        losses: { type: array, items: { type: object }, description: 失分项（按丢失满分降序） }
+        major_hits: { type: array, items: { type: object }, description: 重大失分项（置顶） }

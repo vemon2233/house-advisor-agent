@@ -1,0 +1,21 @@
+{
+  "ring_order": ["market", "quality", "env", "credit"],
+  "ring_names": {"market": "行情", "quality": "品质", "env": "配套环境", "credit": "信用"},
+  "profiles": {
+    "default":     {"market": 30, "quality": 25, "env": 25, "credit": 20},
+    "first_need":  {"market": 25, "quality": 20, "env": 35, "credit": 20},
+    "improve":     {"market": 20, "quality": 40, "env": 25, "credit": 15},
+    "invest":      {"market": 45, "quality": 15, "env": 20, "credit": 20}
+  },
+  "indicator_scores_legacy_removed": true,
+  "coverage_gray_threshold": 0.5,
+  "weight_norm": 25,
+  "major_factor": 0.8,
+  "rubric_note": "v4.1 得分率制（2026-12-05）：量规 SSOT 在 config/rubric.json；总分 = Σ给分 / Σ(有值项满分×环系数) × 100；缺失/不适用同时退出分子分母；重大项 = 大满分给 0（置顶），且每个重大项对总分 ×major_factor（乘法惩罚，可调）；R-MKT-04 性价比 = 价格×品质交叉（品质得分率定档校准合理价格带，信用重大风险未计价封顶）。",
+  "bands": [
+    {"min": 85, "label": "良好"},
+    {"min": 70, "label": "需重点核实"},
+    {"min": 55, "label": "风险较多"},
+    {"min": 0, "label": "高风险"}
+  ]
+}

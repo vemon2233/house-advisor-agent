@@ -1,0 +1,27 @@
+# 环境与密钥
+.env
+*.jks
+keystore.properties
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv*/
+
+# 前端
+frontend/node_modules/
+frontend/dist/
+
+# 观测日志
+logs/
+
+# 安卓构建与 assets 同步产物（sync_assets.sh 再生，env 副本含密钥）
+android/app/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/home/
+android/gradle-dist/
+
+# Windows 分发包
+build_tools/_dist/
